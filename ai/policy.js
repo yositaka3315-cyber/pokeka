@@ -1,0 +1,97 @@
+// パラメータつきAI（サイトのAIと同じ骨組み。Wで動きを変える）
+const BASE={bench:4,drawHand:5,drawHand2:2,lowDeck:8,useItems:1,useAbil:1,enActive:100,enNeed:10,enVal:1,boss:1,setupEx:100,retreat:1,toolActive:1,stadium:1,evoFirst:1,itemBeforeSup:1,supAlways:0};
+function make(Engine,W0,ROLES,G0){
+  const W={...BASE,...W0}; const RL=ROLES||{}; let CG=null;
+  const D=c=>c&&Engine.DEFS[c.n]||{};
+  const sd=s=>s?Engine.sd(s):{};
+  const hp=(G,s)=>{try{return Engine.maxHP(G,s)-s.dmg}catch(e){return 999}};
+  const best=s=>CG?bestAtk(CG,s):Math.max(0,...(sd(s).attacks||[]).map(a=>a.dmg||0));
+  const need=s=>{const at=sd(s).attacks||[];if(!at.length)return 0;const b=at.reduce((m,a)=>(a.dmg||0)>=(m.dmg||0)?a:m,at[0]);return Math.max(0,(b.cost||[]).length-s.energy.length)};
+  const val=s=>{const d=sd(s);return (d.mega?40:0)+(d.ex?25:0)+(d.stage==="stage2"?20:d.stage==="stage1"?10:0)+best(s)/10};
+
+  const NMd=c=>D(c).name||"";
+  const IMP={atk:5,sub:4,accel:4,eng:4,line:4,srch:2,draw:2,disrupt:2,gust:2,switch:1,recov:1,tech:2,stad:1,ene:1};
+  // ワザの文から「弾」になるカード名を拾う（例：マキシの熱血、ロケット団）
+  let AMC=null,AMK=null;
+  const AMM=new Map(); const ammoOf=P=>{ if(AMM.has(P)) return AMM.get(P); const v=ammoOf0(P); AMM.set(P,v); return v; };
+  const ammoOf0=P=>{const out=new Set();const all=[...P.hand,...P.deck,...P.discard,...(P.prizes||[])].map(c=>D(c)).concat(Engine.field(P).map(s=>sd(s)));for(const dd of all)for(const a of (dd.attacks||[])){const m=(a.text||"").match(/手札から、?(?:名前に)?「(.+?)」/);if(m)out.add(m[1]);}return out;};
+  const AM0=P=>ammoOf(P);
+  const EVH={}; const evoHigh=n=>{ if(n in EVH) return EVH[n]; let r=false; for(const k in Engine.DEFS){ const e=Engine.DEFS[k]; if((e.evolvesFrom||[]).includes(n)&&(IMP[RL[e.name]]||0)>=4){ r=true; break; } } return EVH[n]=r; };
+  const imp=(P,c)=>{const n=NMd(c);let v=IMP[RL[n]]||1;for(const a of ammoOf(P)) if(n.includes(a)) v+=6;return v;};
+  // ワザの見込みダメージ（文から読む）
+  function estDmg(G,s,at){ if(!at) return 0; const P=G.p.find(p=>Engine.field(p).includes(s))||G.p[G.cur], t=at.text||"", base=at.dmg||0; let m;
+    const hand=P.hand.map(NMd), disc=P.discard.map(NMd);
+    if((m=t.match(/手札から、?名前に「(.+?)」とつく.*?を好きなだけトラッシュし、その枚数×(\d+)/))) return hand.filter(n=>n.includes(m[1])).length*+m[2];
+    if((m=t.match(/手札から「(.+?)」を好きなだけ.*?その枚数×(\d+)ダメージ追加/))) return base+hand.filter(n=>n===m[1]).length*+m[2];
+    if((m=t.match(/手札から「(.+?)」を1枚選び.*?(\d+)ダメージ追加/))) return base+(hand.includes(m[1])?+m[2]:0);
+    if((m=t.match(/トラッシュにある、?名前に「(.+?)」とつくサポートの枚数×(\d+)/))) return disc.filter(n=>n.includes(m[1])).length*+m[2];
+    if((m=t.match(/ダメカンの数×(\d+)/))) return Math.round(s.dmg/10)*+m[1];
+    if((m=t.match(/自分のベンチの「(.+?)」が持つワザ/))){ let b=0; for(const q of P.bench){ if(!Engine.sn(q).includes(m[1].replace('のポケモン',''))&&!(sd(q).name||'').includes(m[1].replace('のポケモン',''))) continue; for(const a2 of (sd(q).attacks||[])) if(a2.name!==at.name&&!/ベンチの/.test(a2.text||'')) b=Math.max(b,estDmg(G,q,a2)); } return b; }
+    return base; }
+  function bestAtk(G,s){ const at=sd(s).attacks||[]; let b=0; for(const a of at) b=Math.max(b,estDmg(G,s,a)); return b; }
+  function choose(G,who,req){ CG=G;
+    const it=req.items||[],n=it.length,t=req.title||""; if(!n) return [];
+    const want=Math.max(req.min||0,Math.min(req.max||0,n)); const idx=[...it.keys()];
+    if(req.options){ if(it.some(x=>/枚/.test(x.label||""))) return [n-1];
+      const nums=idx.map(i=>{const m=(it[i].label||"").match(/（(\d+)/);return m?+m[1]:-1}); if(nums.some(v=>v>0)) return [nums.indexOf(Math.max(...nums))];
+      const no=idx.find(i=>/(使わない|しない|いいえ|やめる)/.test(it[i].label||"")), yes=idx.find(i=>/(使う|する|はい)/.test(it[i].label||""));
+      return [yes!=null?yes:no!=null&&n>1?idx.find(i=>i!==no):0]; }
+    const P=G.p[who], mine=s=>Engine.field(P).includes(s);
+    if(G.curAtk&&/(好きなだけ|見せる)/.test(t)&&!it.some(x=>x.slot)){ let k=Math.max(req.min||0,Math.min(req.max||0,n));
+      try{ const att=G.curAtk.att, O=G.p[1-who]; const ats=sd(att).attacks||[]; const a2=ats.find(q=>/その枚数×(\d+)/.test(q.text||"")); if(a2&&O.active){ const unit=+(a2.text.match(/その枚数×(\d+)/)[1]); const base=/追加/.test(a2.text)?(a2.dmg||0):0; const left=hp(G,O.active); const needK=Math.max(1,Math.ceil((left-base)/unit)); if(needK<=k) k=Math.max(req.min||0,needK); } }catch(e){}
+      return idx.slice(0,k); }
+    const sc=i=>{const x=it[i];
+      if(x.slot){const s=x.slot,own=mine(s);
+        if(/(バトル場|前に出|入れ替え|新しい)/.test(t)&&own) return val(s)*(need(s)===0?2:1)+s.energy.length*5-s.dmg/10;
+        if(/(エネ|つける)/.test(t)&&own) return (s===P.active?30:0)+val(s)+need(s)*8;
+        if(/回復/.test(t)&&own) return s.dmg;
+        if(!own) return 1000-hp(G,s)+val(s);
+        return val(s);}
+      const d=D(x.card);
+      if(/バトル場/.test(t)&&d.kind==="pokemon") return (d.ex||d.mega?0:W.setupEx)+(d.hp||0)/10-(d.retreat||0)*3;
+      if(/(トラッシュ|捨て|戻す|山札の下)/.test(t)&&!/(加え|手札に)/.test(t)) return -imp(P,x.card)*10+(d.kind==="energy"?-3:0);
+      let ib=imp(P,x.card)*6;
+      if(d.kind==="pokemon"&&d.stage==="basic"&&evoHigh(d.name)) ib+=20;
+      if(d.kind==="pokemon") return ib+(d.mega?40:0)+(d.ex?20:0)+(d.stage==="stage2"?15:d.stage==="stage1"?10:0)+(Engine.field(P).some(s=>(d.evolvesFrom||[]).includes(Engine.sn(s)))?50:0);
+      if(d.kind==="energy"||d.kind==="special") return ib+15; if(d.kind==="supporter") return ib+20; return ib+10;};
+    const order=idx.sort((a,b)=>sc(b)-sc(a));
+    let k=want; if(/(トラッシュ|捨て)/.test(t)&&!/(加え|手札に)/.test(t)) k=Math.max(req.min||0,Math.min(k,req.min||0));
+    if(/バトル場/.test(t)&&!/ベンチ/.test(t)) k=Math.max(1,req.min||1);
+    return order.slice(0,Math.max(req.min||0,k));
+  }
+  function pick(G,A){ CG=G;
+    const P=G.p[G.cur],O=G.p[1-G.cur],a=P.active,by=t=>A.filter(x=>x.t===t),nm=x=>x.card?Engine.NM(x.card):"";
+    const ev=by("evolve").concat(by("candy")); if(W.evoFirst&&ev.length) return ev.sort((x,y)=>(D(y.evo||y.card).mega?1:0)-(D(x.evo||x.card).mega?1:0))[0];
+    const low=P.deck.length<=W.lowDeck&&P.hand.length>2;
+    const abTxt=x=>{const s0=x.slot; const ab0=s0?(sd(s0).abilities||[]).find(q=>q.name===x.name):null; return ab0?ab0.text||"":""};
+    const selfSw=x=>/(自分の(ベンチ|バトル)|このポケモンをバトルポケモンと)[^。]*入れ替える/.test(abTxt(x));
+    const swAb=by("ability").filter(selfSw);
+    const ab=(low||!W.useAbil)?[]:by("ability").filter(x=>!selfSw(x)).concat(by("handAb")); if(ab.length) return ab[0];
+    const drawSup=by("sup").filter(x=>/(決心|研究|ジャッジ|リーリエ|ナンジャモ|シアノ|ペパー|ヒカリ|アカマツ|ラムダ|タケシ|ゼイユ|ムク|サーファー|トウコ|マツバ|偵察|探検|タロ|カナリィ|ヒガナ|ビワ|スグリ|アテナ|ランス)/.test(nm(x)));
+    const items=by("item").filter(x=>!/(いれかえ|入れ替え|キャッチャー|レッドカード|スタンプ|ハンマー|タンカ|リサイクル|インカム|アイス|笛|ベル|重力玉|サーキュレーター)/.test(nm(x)));
+    const AM=ammoOf(P); const isAmmo=x=>[...AM].some(a=>nm(x).includes(a));
+    for(let q=drawSup.length-1;q>=0;q--) if(isAmmo(drawSup[q])&&P.hand.length>2&&!/(ランス|アテナ)/.test(nm(drawSup[q]))) drawSup.splice(q,1);
+    const hasAmmo=P.hand.some(c=>[...AM].some(a2=>NMd(c).includes(a2))); for(let q=drawSup.length-1;q>=0;q--) if(hasAmmo&&P.hand.length>=3&&/手札をすべて山札に|手札を山札にもどし/.test(D(drawSup[q].card).text||"")) drawSup.splice(q,1);
+    const supPick=()=>drawSup.sort((x,y)=>(/(決心|研究)/.test(nm(y))?1:0)-(/(決心|研究)/.test(nm(x))?1:0))[0];
+    if(AM0(P).size&&!P.hand.some(c=>[...AM0(P)].some(a=>NMd(c).includes(a)))&&!low){ const fx=A.filter(x=>(x.t==="sup"||x.t==="item")&&/サポート/.test(D(x.card).text||"")&&/手札に加える/.test(D(x.card).text||"")); if(fx.length) return fx[0]; }
+    const devSup=by("sup").filter(x=>{const tx=D(x.card).text||"";return /たねポケモン/.test(tx)&&/(手札に加える|ベンチに出す)/.test(tx)}); if(devSup.length&&P.bench.length<2&&!low) return devSup[0];
+    if(W.itemBeforeSup){ if(items.length&&W.useItems&&!low) return items[0]; if(drawSup.length&&(P.hand.length<=W.drawHand||W.supAlways)&&!low) return supPick(); }
+    else { if(drawSup.length&&(P.hand.length<=W.drawHand||W.supAlways)&&!low) return supPick(); if(items.length&&W.useItems&&!low) return items[0]; }
+    if(!W.evoFirst&&ev.length) return ev[0];
+    const bench=by("bench"); if(bench.length&&P.bench.length<W.bench){ const evIn=c=>P.hand.concat(P.deck).some(h=>(D(h).evolvesFrom||[]).includes(NMd(c))); const bs=x=>imp(P,x.card)*3+(evIn(x.card)?8:0)+(D(x.card).ex?-2:0); return bench.sort((x,y)=>bs(y)-bs(x))[0]; }
+    const st=by("stadium"); if(W.stadium&&st.length&&!G.stadium) return st[0];
+    const en=by("energy"); if(en.length){const s2=x=>{const s=x.slot;return (s===a&&need(s)>0?W.enActive:0)+need(s)*W.enNeed+val(s)*W.enVal+(s===a?5:0)};return en.sort((x,y)=>s2(y)-s2(x))[0];}
+    const tl=by("tool").filter(x=>W.toolActive?x.slot===a:true); if(tl.length) return tl[0];
+    const boss=by("sup").filter(x=>/(ボスの指令|サカキ)/.test(nm(x))), atks=by("attack"), mb=a?bestAtk(G,a):0;
+    if(W.boss&&boss.length&&atks.length&&O.bench.some(s=>hp(G,s)<=mb&&hp(G,O.active)>mb)) return boss[0];
+    if(W.retreat&&a&&atks.length&&O.active){ const ha=hp(G,O.active), ea=bestAtk(G,a); const better=P.bench.filter(s=>need(s)===0&&bestAtk(G,s)>=ha&&ea<ha); if(better.length){ if(swAb.length) return swAb[0]; const rt=A.find(x=>x.t==="retreat"); if(rt) return rt; const sw=by("item").filter(x=>/(いれかえ|入れ替え|ふうせん)/.test(nm(x))); if(sw.length) return sw[0]; const sk=by("sup").filter(x=>/サカキ/.test(nm(x))); if(sk.length) return sk[0]; } }
+    if(W.retreat&&!atks.length&&a){ if(swAb.length&&P.bench.some(s=>need(s)===0&&best(s)>0)) return swAb[0]; const rt=A.find(x=>x.t==="retreat"); if(rt&&P.bench.some(s=>need(s)===0&&best(s)>0)) return rt;
+      const sw=by("item").filter(x=>/(いれかえ|入れ替え)/.test(nm(x))); if(sw.length&&P.bench.some(s=>need(s)===0&&best(s)>0)) return sw[0];}
+    if(drawSup.length&&P.hand.length<=W.drawHand2) return drawSup[0];
+    if(!atks.length&&!low){ const anyS=by("sup").filter(x=>!/(ボスの指令|サカキ|アポロ)/.test(nm(x))&&(!isAmmo(x)||/(ランス|アテナ|ラムダ)/.test(nm(x)))); if(anyS.length) return anyS.sort((x,y)=>(/(レシーバー|ラムダ|アテナ|ランス)/.test(nm(y))?1:0)-(/(レシーバー|ラムダ|アテナ|ランス)/.test(nm(x))?1:0))[0]; const anyI=by("item").filter(x=>!/(レッドカード|スタンプ|ハンマー)/.test(nm(x))); if(anyI.length) return anyI[0]; }
+    if(atks.length){const d=sd(a);const e=x=>x.i!=null?estDmg(G,a,(d.attacks||[])[x.i]):0;return atks.sort((x,y)=>e(y)-e(x))[0];}
+    return A.find(x=>x.t==="end");
+  }
+  return {choose,pick,W};
+}
+module.exports={make,BASE};

@@ -1,0 +1,47 @@
+name: 相性表（先読みAI）
+on:
+  push:
+    branches: [aisho-run]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: データを取り出す
+        env: { PASS: "${{ secrets.POKEKA_PASS }}" }
+        run: node ai/extract.js
+      - name: 対戦
+        env: { SHARD: "${{ matrix.shard }}", NS: "20", N: "100", BUDGET_MIN: "320" }
+        run: node ai/table-search.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shard-${{ matrix.shard }}", path: results/ }
+  merge:
+    needs: play
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: all }
+      - run: node ai/merge.js all
+      - name: 結果を aisho-results ブランチに保存
+        run: |
+          mkdir -p /tmp/out && cp table-search.json /tmp/out/
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git fetch origin aisho-results || true
+          git checkout --orphan aisho-results-new
+          git rm -rf . -q
+          cp /tmp/out/table-search.json .
+          git add table-search.json && git commit -qm "相性表（先読みAI）の結果"
+          git push -f origin HEAD:aisho-results
