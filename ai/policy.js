@@ -42,7 +42,11 @@ function make(Engine,W0,ROLES,G0){
       return idx.slice(0,k); }
     const sc=i=>{const x=it[i];
       if(x.slot){const s=x.slot,own=mine(s);
-        if(/(バトル場|前に出|入れ替え|新しい)/.test(t)&&own) return val(s)*(need(s)===0?2:1)+s.energy.length*5-s.dmg/10;
+        if(/(バトル場|前に出|入れ替え|新しい)/.test(t)&&own) {
+          // 主力ワザの必要枚数を満たし、打点がある交代先を優先する。
+          const ready=need(s)===0;
+          return (ready&&best(s)>0?1000:0)+val(s)*(ready?2:1)+s.energy.length*5-s.dmg/10;
+        }
         if(/(エネ|つける)/.test(t)&&own) return (s===P.active?30:0)+val(s)+need(s)*8;
         if(/回復/.test(t)&&own) return s.dmg;
         if(!own) return 1000-hp(G,s)+val(s);
