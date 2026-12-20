@@ -74,7 +74,7 @@ async function game(dA,dB,newSeat,seed,withLog,seatOfInterest){
     fs.writeFileSync('logs/index.json',JSON.stringify(index,null,1));
     const ow=pick.filter(x=>x.oldWins).length;
     logNote=`\n負けた試合のログ：${pick.length}試合（うち旧AIなら勝てた試合 ${ow}）。Actions の Artifacts「duel-logs」からダウンロードできます。\n`; }
-  let md=`## AI対戦チェック ${SEARCH?'（先読みあり）':'（ルールAI）'}\n\n**新しいAI vs いまのAI：${pc(p)}**（${n}戦、±${(se*196).toFixed(1)}%）→ ${verdict}\n\n`+
+  let md=`## AI対戦チェック ${SEARCH?'（先読みあり）':'（ルールAI）'}\n\n**新しいAI vs 取り込み先のAI：${pc(p)}**（${n}戦、±${(se*196).toFixed(1)}%）→ ${verdict}\n\n`+
     `全デッキの組み合わせ×先攻後攻入れ替えで、片方だけ新しいAIを使って対戦。決着なし ${stuck}戦。${((Date.now()-t0)/60e3).toFixed(1)}分\n`+logNote+
     `\n<details><summary>デッキ別（新しいAIが使ったときの勝率）</summary>\n\n| デッキ | 勝率 | 戦数 |\n|---|---|---|\n`+rows.map(r=>`| ${r[0]} | ${pc(r[1])} | ${r[2]} |`).join('\n')+`\n\n</details>\n`;
   fs.writeFileSync('duel.md',md); fs.writeFileSync('duel.json',JSON.stringify({p,n,stuck,per},null,1)); console.log(md);
