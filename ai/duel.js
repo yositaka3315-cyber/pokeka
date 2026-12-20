@@ -16,7 +16,7 @@ const slotV=(G,s)=>{ if(!s) return null; let mx=0; try{mx=Engine.maxHP(G,s)}catc
   const o={name:Engine.sn(s), hp:mx-s.dmg, maxHp:mx, energy:(s.energy||[]).map(NM)}; if(s.tool) o.tool=NM(s.tool);
   if(d.ex) o.ex=true; if(d.mega) o.mega=true; const st=["poison","burn"].filter(k=>s[k]); if(s.rot) st.push(String(s.rot)); if(st.length) o.status=st; return o; };
 const sideV=(G,i,full)=>{ const P=G.p[i]; const o={active:slotV(G,P.active), bench:P.bench.map(s=>slotV(G,s)), prizesLeft:(P.prizes||[]).length, deck:P.deck.length, hand:P.hand.length, discardCount:P.discard.length}; if(full) o.discard=P.discard.map(NM); return o; };
-const reasonOf=G=>{ if(!G.over) return "決着なし（手数・ターン上限）"; const W=G.p[G.winner], L=G.p[1-G.winner];
+const reasonOf=G=>{ if(!G.over) return "決着なし（手数・ターン上限）"; if(G.winner!==0&&G.winner!==1) return "引き分け"; const W=G.p[G.winner], L=G.p[1-G.winner];
   if((W.prizes||[]).length===0) return "サイドを全部取った"; if(!L.active&&!L.bench.length) return "相手の場のポケモンがいなくなった"; if(L.deck.length===0) return "山札切れ"; return "その他"; };
 
 // newSeat: 新AIが座る席(0/1)。-1 なら両方いまのAI（比較用）。戻り値 {win:新AI(または席newSeatAlt)が勝ったら1/負け0/決着なし-1, log?}
@@ -41,10 +41,10 @@ async function game(dA,dB,newSeat,seed,withLog,seatOfInterest){
       if(withLog){ cur.result=G.log.slice(cur.logFrom).map(l=>l.msg); delete cur.logFrom; } }
   } finally{ Math.random=oldR; }
   const me=newSeat>=0?newSeat:seatOfInterest;
-  const win=(!G||!G.over)?-1:(G.winner===me?1:0);
+  const win=(!G||!G.over||(G.winner!==0&&G.winner!==1))?-1:(G.winner===me?1:0);
   if(!withLog) return {win};
   return {win, log:{ decks:[dd[0].name,dd[1].name], seed, players:[0,1].map(w=>newSeat<0?"旧":w===newSeat?"新":"旧"),
-    winner:G.over?G.winner:null, winnerName:G.over?dd[G.winner].name:null, reason:reasonOf(G), turns:G.turn,
+    winner:G.over&&dd[G.winner]?G.winner:null, winnerName:G.over&&dd[G.winner]?dd[G.winner].name:null, reason:reasonOf(G), turns:G.turn,
     final:[sideV(G,0,true),sideV(G,1,true)], steps }};
 }
 (async()=>{ const t0=Date.now(), ids=Object.keys(DATA.decks).sort(); let w=0,n=0,stuck=0; const per={}, lost=[];
