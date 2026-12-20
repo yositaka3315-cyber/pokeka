@@ -110,7 +110,16 @@ function make(Engine,W0,ROLES,G0){
     const swAb=by("ability").filter(selfSw);
     const ab=(low||!W.useAbil)?[]:by("ability").filter(x=>!selfSw(x)).concat(by("handAb")); if(ab.length) return ab[0];
     const drawSup=by("sup").filter(x=>/(決心|研究|ジャッジ|リーリエ|ナンジャモ|シアノ|ペパー|ヒカリ|アカマツ|ラムダ|タケシ|ゼイユ|ムク|サーファー|トウコ|マツバ|偵察|探検|タロ|カナリィ|ヒガナ|ビワ|スグリ|アテナ|ランス)/.test(nm(x)));
-    const items=by("item").filter(x=>!/(いれかえ|入れ替え|キャッチャー|レッドカード|スタンプ|ハンマー|タンカ|リサイクル|インカム|アイス|笛|ベル|重力玉|サーキュレーター)/.test(nm(x)));
+    // グッズは「タダで使えるもの → 手札を捨てるもの」の順。捨てるグッズは、捨てても困らない手札が足りるときだけ（次にやること#2）
+    const COST={"ハイパーボール":2,"シークレットボックス":3};
+    const benchFull=P.bench.length>=(Engine.benchMax?Engine.benchMax(G,G.cur):5);
+    const spare=x=>P.hand.filter(c=>c!==x.card&&imp(P,c)<=2&&!(D(c).kind==="pokemon"&&RL[NMd(c)]==="atk")).length;
+    const itemOK=x=>{ const n=nm(x), k=COST[n]||0;
+      if(/(ポフィン|プレシャスキャリー|ネストボール)/.test(n)&&benchFull) return false;
+      if(k&&spare(x)<k) return false;
+      return true; };
+    const itemRank=x=>{ const n=nm(x); if(/(ポフィン|プレシャスキャリー|ネストボール)/.test(n)) return 0; if(COST[n]) return 3; if(/(ポケパッド|ゴング|シグナル|ランタン|むしとり|ポケギア|りぼう|レシーバー)/.test(n)) return 1; return 2; };
+    const items=by("item").filter(x=>!/(いれかえ|入れ替え|キャッチャー|レッドカード|スタンプ|ハンマー|タンカ|リサイクル|インカム|アイス|笛|ベル|重力玉|サーキュレーター)/.test(nm(x))).filter(itemOK).sort((x,y)=>itemRank(x)-itemRank(y));
     const AM=ammoOf(P); const isAmmo=x=>[...AM].some(a=>nm(x).includes(a));
     for(let q=drawSup.length-1;q>=0;q--) if(isAmmo(drawSup[q])&&P.hand.length>2&&!/(ランス|アテナ)/.test(nm(drawSup[q]))) drawSup.splice(q,1);
     const hasAmmo=P.hand.some(c=>[...AM].some(a2=>NMd(c).includes(a2))); for(let q=drawSup.length-1;q>=0;q--) if(hasAmmo&&P.hand.length>=3&&/手札をすべて山札に|手札を山札にもどし/.test(D(drawSup[q].card).text||"")) drawSup.splice(q,1);
