@@ -32,7 +32,12 @@ jobs:
           BASE_SEARCH: /tmp/base/search.js
           SEARCH: "${{ (inputs.search || contains(github.event.pull_request.labels.*.name, '先読み')) && '1' || '0' }}"
           N: "${{ (inputs.search || contains(github.event.pull_request.labels.*.name, '先読み')) && '2' || '6' }}"
+          LOGS: "80"
         run: node ai/duel.js && cat duel.md >> "$GITHUB_STEP_SUMMARY"
+      - name: 負けた試合のログを保存
+        uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: duel-logs, path: logs/, retention-days: 30, if-no-files-found: ignore }
       - name: 結果をプルリクエストにコメント
         if: github.event_name == 'pull_request'
         uses: actions/github-script@v7
