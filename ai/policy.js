@@ -103,6 +103,12 @@ function make(Engine,W0,ROLES,G0){
       const sw=by("item").filter(x=>/(いれかえ|入れ替え)/.test(nm(x))); if(sw.length&&P.bench.some(s=>need(s)===0&&best(s)>0)) return sw[0];}
     if(drawSup.length&&P.hand.length<=W.drawHand2) return drawSup[0];
     if(!atks.length&&!low){ const anyS=by("sup").filter(x=>!/(ボスの指令|サカキ|アポロ)/.test(nm(x))&&(!isAmmo(x)||/(ランス|アテナ|ラムダ)/.test(nm(x)))); if(anyS.length) return anyS.sort((x,y)=>(/(レシーバー|ラムダ|アテナ|ランス)/.test(nm(y))?1:0)-(/(レシーバー|ラムダ|アテナ|ランス)/.test(nm(x))?1:0))[0]; const anyI=by("item").filter(x=>!/(レッドカード|スタンプ|ハンマー)/.test(nm(x))); if(anyI.length) return anyI[0]; }
+    // 攻撃で番を終える前に、手札枚数によらず残ったサポートを検討する。
+    if(atks.length&&P.deck.length>W.lowDeck){
+      const spare=by("sup").filter(x=>!/(ボスの指令|サカキ|アポロ)/.test(nm(x))&&!isAmmo(x));
+      const safe=spare.filter(x=>!hasAmmo||!/手札を(すべて|全て)?(山札|トラッシュ|もど)/.test(D(x.card).text||""));
+      if(safe.length) return safe.find(x=>drawSup.includes(x))||safe[0];
+    }
     if(atks.length){const d=sd(a);const e=x=>x.i!=null?estDmg(G,a,(d.attacks||[])[x.i]):0;return atks.sort((x,y)=>e(y)-e(x))[0];}
     return A.find(x=>x.t==="end");
   }
