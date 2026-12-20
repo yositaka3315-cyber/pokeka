@@ -1,0 +1,42 @@
+name: AI対戦チェック
+# ai/ を変えるプルリクエストを出すと、新しいAIといまのAI（main）を対戦させて勝率をコメントする
+on:
+  pull_request:
+    paths: ['ai/**']
+  workflow_dispatch:
+    inputs:
+      search: { description: '先読みありで比べる（遅い）', type: boolean, default: false }
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  duel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: データを取り出す
+        env: { PASS: "${{ secrets.POKEKA_PASS }}" }
+        run: node ai/extract.js
+      - name: いまのAI（main）を用意
+        run: |
+          mkdir -p /tmp/base
+          git show origin/main:ai/policy.js > /tmp/base/policy.js
+          git show origin/main:ai/search.js > /tmp/base/search.js
+      - name: 対戦
+        env:
+          BASE: /tmp/base/policy.js
+          BASE_SEARCH: /tmp/base/search.js
+          SEARCH: "${{ (inputs.search || contains(github.event.pull_request.labels.*.name, '先読み')) && '1' || '0' }}"
+          N: "${{ (inputs.search || contains(github.event.pull_request.labels.*.name, '先読み')) && '2' || '6' }}"
+        run: node ai/duel.js && cat duel.md >> "$GITHUB_STEP_SUMMARY"
+      - name: 結果をプルリクエストにコメント
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = require('fs').readFileSync('duel.md', 'utf8');
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
