@@ -75,10 +75,12 @@ function make(Engine,W0,ROLES,G0){
     const supPick=()=>drawSup.sort((x,y)=>(/(決心|研究)/.test(nm(y))?1:0)-(/(決心|研究)/.test(nm(x))?1:0))[0];
     if(AM0(P).size&&!P.hand.some(c=>[...AM0(P)].some(a=>NMd(c).includes(a)))&&!low){ const fx=A.filter(x=>(x.t==="sup"||x.t==="item")&&/サポート/.test(D(x.card).text||"")&&/手札に加える/.test(D(x.card).text||"")); if(fx.length) return fx[0]; }
     const devSup=by("sup").filter(x=>{const tx=D(x.card).text||"";return /たねポケモン/.test(tx)&&/(手札に加える|ベンチに出す)/.test(tx)}); if(devSup.length&&P.bench.length<2&&!low) return devSup[0];
-    if(W.itemBeforeSup){ if(items.length&&W.useItems&&!low) return items[0]; if(drawSup.length&&(P.hand.length<=W.drawHand||W.supAlways)&&!low) return supPick(); }
+    if(W.itemBeforeSup&&items.length&&W.useItems&&!low) return items[0];
+    // ドロー系サポートより先にたねポケモンを展開する。
+    const bench=by("bench"); if(bench.length&&P.bench.length<W.bench){ const evIn=c=>P.hand.concat(P.deck).some(h=>(D(h).evolvesFrom||[]).includes(NMd(c))); const bs=x=>imp(P,x.card)*3+(evIn(x.card)?8:0)+(D(x.card).ex?-2:0); return bench.sort((x,y)=>bs(y)-bs(x))[0]; }
+    if(W.itemBeforeSup){ if(drawSup.length&&(P.hand.length<=W.drawHand||W.supAlways)&&!low) return supPick(); }
     else { if(drawSup.length&&(P.hand.length<=W.drawHand||W.supAlways)&&!low) return supPick(); if(items.length&&W.useItems&&!low) return items[0]; }
     if(!W.evoFirst&&ev.length) return ev[0];
-    const bench=by("bench"); if(bench.length&&P.bench.length<W.bench){ const evIn=c=>P.hand.concat(P.deck).some(h=>(D(h).evolvesFrom||[]).includes(NMd(c))); const bs=x=>imp(P,x.card)*3+(evIn(x.card)?8:0)+(D(x.card).ex?-2:0); return bench.sort((x,y)=>bs(y)-bs(x))[0]; }
     const st=by("stadium"); if(W.stadium&&st.length&&!G.stadium) return st[0];
     const en=by("energy"); if(en.length){const s2=x=>{const s=x.slot;return (s===a&&need(s)>0?W.enActive:0)+need(s)*W.enNeed+val(s)*W.enVal+(s===a?5:0)};return en.sort((x,y)=>s2(y)-s2(x))[0];}
     const tl=by("tool").filter(x=>W.toolActive?x.slot===a:true); if(tl.length) return tl[0];
