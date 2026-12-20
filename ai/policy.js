@@ -28,6 +28,15 @@ function make(Engine,W0,ROLES,G0){
     if((m=t.match(/ダメカンの数×(\d+)/))) return Math.round(s.dmg/10)*+m[1];
     if((m=t.match(/自分のベンチの「(.+?)」が持つワザ/))){ let b=0; for(const q of P.bench){ if(!Engine.sn(q).includes(m[1].replace('のポケモン',''))&&!(sd(q).name||'').includes(m[1].replace('のポケモン',''))) continue; for(const a2 of (sd(q).attacks||[])) if(a2.name!==at.name&&!/ベンチの/.test(a2.text||'')) b=Math.max(b,estDmg(G,q,a2)); } return b; }
     return base; }
+  // 相手 t がバトル場にいるとして、ワザ at で実際に入るダメージ（エンジンの計算をそのまま使う）。失敗したら見込みダメージ
+  function realDmg(G,att,at,t){ const base=estDmg(G,att,at); if(!base) return 0;
+    const pi=G.p.findIndex(p=>Engine.field(p).includes(att)), oi=1-pi, P=G.p[pi], O=G.p[oi]; if(pi<0||!O.active) return base;
+    const I=Engine.INT&&Engine.INT(); if(!I||!I.calcDamage) return base;
+    const bi=O.bench.indexOf(t), act=O.active;
+    try{ if(bi>=0){ O.active=t; O.bench[bi]=act; }
+      return I.calcDamage(G,{G,P,O,pi,oi,att,atk:at,a:at},t,base); }
+    catch(e){ return base; }
+    finally{ if(bi>=0){ O.bench[bi]=t; O.active=act; } } }
   function bestAtk(G,s){ const at=sd(s).attacks||[]; let b=0; for(const a of at) b=Math.max(b,estDmg(G,s,a)); return b; }
   // ボス使用時に選んだ相手を、その効果の選択に引き継ぐ。
   let bossTarget=null;
@@ -108,8 +117,9 @@ function make(Engine,W0,ROLES,G0){
     if(W.boss&&boss&&a&&O.active&&atks.length){
       // 使えるワザだけで見積もり、前を倒して勝てるときは呼ばない。
       const attacks=sd(a).attacks||[];
-      const damage=Math.max(0,...atks.map(x=>estDmg(G,a,attacks[x.i])));
-      const gain=s=>hp(G,s)<=damage?Math.min(prizes(s),P.prizes?.length??3):0;
+      // 弱点・抵抗力・ダメージ軽減（どうぐ・特性など）まで入れた、その相手に実際に入るダメージで見る
+      const real=s=>Math.max(0,...atks.map(x=>realDmg(G,a,attacks[x.i],s)));
+      const gain=s=>hp(G,s)<=real(s)?Math.min(prizes(s),P.prizes?.length??3):0;
       let most=gain(O.active);
       for(const s of O.bench){
         const count=gain(s);
@@ -133,7 +143,10 @@ function make(Engine,W0,ROLES,G0){
       const safe=spare.filter(x=>!hasAmmo||!/手札を(すべて|全て)?(山札|トラッシュ|もど)/.test(D(x.card).text||""));
       if(safe.length) return safe.find(x=>drawSup.includes(x))||safe[0];
     }
-    if(atks.length){const d=sd(a);const e=x=>x.i!=null?estDmg(G,a,(d.attacks||[])[x.i]):0;return atks.sort((x,y)=>e(y)-e(x))[0];}
+    if(atks.length){const d=sd(a); const at=x=>x.i!=null?(d.attacks||[])[x.i]:null;
+      // 実際に入るダメージで比べる。倒せるワザが複数あれば、必要エネルギーが少ない（反動が小さいことが多い）方
+      const r=x=>at(x)?realDmg(G,a,at(x),O.active):0, ko=x=>O.active&&r(x)>=hp(G,O.active), cost=x=>((at(x)||{}).cost||[]).length;
+      return atks.sort((x,y)=>(ko(y)-ko(x))||(ko(x)&&ko(y)?cost(x)-cost(y):r(y)-r(x)))[0];}
     return A.find(x=>x.t==="end");
   }
   return {choose,pick,W};
