@@ -78,6 +78,16 @@ function make(Engine,W0,ROLES,G0){
     const selfSw=x=>/(自分の(ベンチ|バトル)|このポケモンをバトルポケモンと)[^。]*入れ替える/.test(abTxt(x));
     const swAb=by("ability").filter(selfSw);
     const ab=(low||!W.useAbil)?[]:by("ability").filter(x=>!selfSw(x)).concat(by("handAb")); if(ab.length) return ab[0];
+    // 手札を戻す前に使えるカードを展開し、次の判断で再評価する。
+    const reset=x=>x.t==="sup"&&/リーリエの決心|ジャッジマン/.test(nm(x));
+    if(A.some(reset)){
+      const playable=ev.length||A.some(x=>x.t==="energy"||
+        (x.t==="bench"&&P.bench.length<W.bench)||
+        (x.t==="tool"&&(!W.toolActive||x.slot===a))||
+        (x.t==="stadium"&&W.stadium&&!G.stadium));
+      // 攻撃前・番終了前のサポート再選択にも同じ条件を適用。
+      if(playable) A=A.filter(x=>!reset(x));
+    }
     const drawSup=by("sup").filter(x=>/(決心|研究|ジャッジ|リーリエ|ナンジャモ|シアノ|ペパー|ヒカリ|アカマツ|ラムダ|タケシ|ゼイユ|ムク|サーファー|トウコ|マツバ|偵察|探検|タロ|カナリィ|ヒガナ|ビワ|スグリ|アテナ|ランス)/.test(nm(x)));
     const items=by("item").filter(x=>!/(いれかえ|入れ替え|キャッチャー|レッドカード|スタンプ|ハンマー|タンカ|リサイクル|インカム|アイス|笛|ベル|重力玉|サーキュレーター)/.test(nm(x)));
     const AM=ammoOf(P); const isAmmo=x=>[...AM].some(a=>nm(x).includes(a));
