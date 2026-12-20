@@ -67,6 +67,14 @@ function make(Engine,W0,ROLES,G0){
     if(G.curAtk&&/(好きなだけ|見せる)/.test(t)&&!it.some(x=>x.slot)){ let k=Math.max(req.min||0,Math.min(req.max||0,n));
       try{ const att=G.curAtk.att, O=G.p[1-who]; const ats=sd(att).attacks||[]; const a2=ats.find(q=>/その枚数×(\d+)/.test(q.text||"")); if(a2&&O.active){ const unit=+(a2.text.match(/その枚数×(\d+)/)[1]); const base=/追加/.test(a2.text)?(a2.dmg||0):0; const left=hp(G,O.active); const needK=Math.max(1,Math.ceil((left-base)/unit)); if(needK<=k) k=Math.max(req.min||0,needK); } }catch(e){}
       return idx.slice(0,k); }
+    // ダメカンを1個ずつ振り分ける（ファントムダイブ等）：残りの個数で倒しきれる相手を、取れるサイドが多い順・必要数が少ない順に（改善案#3）
+    const dc=t.match(/ダメカンをのせる.*（(\d+)\/(\d+)個目）/);
+    if(dc&&it.length&&it.every(x=>x.slot)){ const k=+dc[1], N=+dc[2], left=N-k+1;
+      const planned=x=>{const m=(x.label||"").match(/予定 (\d+)個/); return m?+m[1]:0;};
+      const sc2=x=>{ const s=x.slot; if(mine(s)) return -1e9; const rem=hp(G,s)-planned(x)*10; if(rem<=0) return -1000-planned(x);
+        const needN=Math.ceil(rem/10); if(needN<=left) return 10000+prizes(s)*1000-needN*10+val(s);
+        return 500-rem+val(s)+(planned(x)?50:0); };
+      let bi=0; it.forEach((x,i)=>{ if(sc2(x)>sc2(it[bi])) bi=i; }); return [bi]; }
     if(bossTarget&&who===G.cur&&want===1){
       const i=it.findIndex(x=>x.slot===bossTarget);
       if(i>=0){ bossTarget=null; return [i]; }
