@@ -111,11 +111,14 @@ function make(Engine,W0,ROLES,G0){
       const mainCost=s0=>{ const at=sd(s0).attacks||[]; if(!at.length) return null; let b=at[0],bd=-1; for(const q of at){ const v=estDmg(G,s0,q); if(v>bd){bd=v;b=q;} } try{ return I&&I.attackCost?I.attackCost(G,s0,b):(b.cost||[]); }catch(e){ return b.cost||[]; } };
       const helps=x=>{ const s0=x.slot, c=mainCost(s0); if(!c||!I||!I.units||!x.card) return need(s0)>0;
         try{ const before=deficit(c,I.units(G,s0)); s0.energy.push(x.card); const after=deficit(c,I.units(G,s0)); s0.energy.pop(); return after<before; }catch(e){ return need(s0)>0; } };
-      const useful=en.filter(helps);
-      const short=(useful.length?useful:en).filter(x=>need(x.slot)>0);
-      const candidates=short.length?short:(useful.length?useful:en);
-      const score=({slot:s})=>(s===a&&need(s)>0?W.enActive:0)
-        +need(s)*W.enNeed+val(s)*W.enVal+(s===a?5:0);
+      const after=x=>{ const s0=x.slot, c=mainCost(s0); if(!c||!I||!I.units||!x.card) return need(s0);
+        try{ s0.energy.push(x.card); const d=deficit(c,I.units(G,s0)); s0.energy.pop(); return d; }catch(e){ return need(s0); } };
+      const en2=en;
+      const useful=en2.filter(helps);
+      const short=(useful.length?useful:en2).filter(x=>need(x.slot)>0);
+      const candidates=short.length?short:(useful.length?useful:en2);
+      // 分散させない：付けたあとワザまでの不足が一番少ない（先に主力ワザが使える）ポケモンに集める（改善案#7）
+      const score=x=>{ const s=x.slot; return (s===a&&need(s)>0?W.enActive:0)-after(x)*W.enNeed*3+val(s)*W.enVal+(s===a?5:0); };
       return candidates.sort((x,y)=>score(y)-score(x))[0];
     }
     const tl=by("tool").filter(x=>W.toolActive?x.slot===a:true); if(tl.length) return tl[0];
