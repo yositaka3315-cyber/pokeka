@@ -29,6 +29,9 @@ function make(Engine,W0,ROLES,G0){
     if((m=t.match(/自分のベンチの「(.+?)」が持つワザ/))){ let b=0; for(const q of P.bench){ if(!Engine.sn(q).includes(m[1].replace('のポケモン',''))&&!(sd(q).name||'').includes(m[1].replace('のポケモン',''))) continue; for(const a2 of (sd(q).attacks||[])) if(a2.name!==at.name&&!/ベンチの/.test(a2.text||'')) b=Math.max(b,estDmg(G,q,a2)); } return b; }
     return base; }
   function bestAtk(G,s){ const at=sd(s).attacks||[]; let b=0; for(const a of at) b=Math.max(b,estDmg(G,s,a)); return b; }
+  // ボス使用時に選んだ相手を、その効果の選択に引き継ぐ。
+  let bossTarget=null;
+  const prizes=s=>sd(s).mega?3:sd(s).ex?2:1;
   function choose(G,who,req){ CG=G;
     const it=req.items||[],n=it.length,t=req.title||""; if(!n) return [];
     const want=Math.max(req.min||0,Math.min(req.max||0,n)); const idx=[...it.keys()];
@@ -40,6 +43,10 @@ function make(Engine,W0,ROLES,G0){
     if(G.curAtk&&/(好きなだけ|見せる)/.test(t)&&!it.some(x=>x.slot)){ let k=Math.max(req.min||0,Math.min(req.max||0,n));
       try{ const att=G.curAtk.att, O=G.p[1-who]; const ats=sd(att).attacks||[]; const a2=ats.find(q=>/その枚数×(\d+)/.test(q.text||"")); if(a2&&O.active){ const unit=+(a2.text.match(/その枚数×(\d+)/)[1]); const base=/追加/.test(a2.text)?(a2.dmg||0):0; const left=hp(G,O.active); const needK=Math.max(1,Math.ceil((left-base)/unit)); if(needK<=k) k=Math.max(req.min||0,needK); } }catch(e){}
       return idx.slice(0,k); }
+    if(bossTarget&&who===G.cur&&want===1){
+      const i=it.findIndex(x=>x.slot===bossTarget);
+      if(i>=0){ bossTarget=null; return [i]; }
+    }
     const sc=i=>{const x=it[i];
       if(x.slot){const s=x.slot,own=mine(s);
         if(/(バトル場|前に出|入れ替え|新しい)/.test(t)&&own) {
@@ -63,7 +70,7 @@ function make(Engine,W0,ROLES,G0){
     if(/バトル場/.test(t)&&!/ベンチ/.test(t)) k=Math.max(1,req.min||1);
     return order.slice(0,Math.max(req.min||0,k));
   }
-  function pick(G,A){ CG=G;
+  function pick(G,A){ CG=G; bossTarget=null;
     const P=G.p[G.cur],O=G.p[1-G.cur],a=P.active,by=t=>A.filter(x=>x.t===t),nm=x=>x.card?Engine.NM(x.card):"";
     const ev=by("evolve").concat(by("candy")); if(W.evoFirst&&ev.length) return ev.sort((x,y)=>(D(y.evo||y.card).mega?1:0)-(D(x.evo||x.card).mega?1:0))[0];
     const low=P.deck.length<=W.lowDeck&&P.hand.length>2;
@@ -96,8 +103,25 @@ function make(Engine,W0,ROLES,G0){
       return candidates.sort((x,y)=>score(y)-score(x))[0];
     }
     const tl=by("tool").filter(x=>W.toolActive?x.slot===a:true); if(tl.length) return tl[0];
-    const boss=by("sup").filter(x=>/(ボスの指令|サカキ)/.test(nm(x))), atks=by("attack"), mb=a?bestAtk(G,a):0;
-    if(W.boss&&boss.length&&atks.length&&O.bench.some(s=>hp(G,s)<=mb&&hp(G,O.active)>mb)) return boss[0];
+    const atks=by("attack");
+    const boss=by("sup").find(x=>/ボスの指令/.test(nm(x)));
+    if(W.boss&&boss&&a&&O.active&&atks.length){
+      // 使えるワザだけで見積もり、前を倒して勝てるときは呼ばない。
+      const attacks=sd(a).attacks||[];
+      const damage=Math.max(0,...atks.map(x=>estDmg(G,a,attacks[x.i])));
+      const gain=s=>hp(G,s)<=damage?Math.min(prizes(s),P.prizes?.length??3):0;
+      let most=gain(O.active);
+      for(const s of O.bench){
+        const count=gain(s);
+        if(count>most){ most=count; bossTarget=s; }
+      }
+      if(bossTarget) return boss;
+    }
+    const sakaki=by("sup").find(x=>/サカキ/.test(nm(x)));
+    if(W.boss&&sakaki&&a&&atks.length&&O.active){
+      const mb=bestAtk(G,a);
+      if(hp(G,O.active)>mb&&O.bench.some(s=>hp(G,s)<=mb)) return sakaki;
+    }
     if(W.retreat&&a&&atks.length&&O.active){ const ha=hp(G,O.active), ea=bestAtk(G,a); const better=P.bench.filter(s=>need(s)===0&&bestAtk(G,s)>=ha&&ea<ha); if(better.length){ if(swAb.length) return swAb[0]; const rt=A.find(x=>x.t==="retreat"); if(rt) return rt; const sw=by("item").filter(x=>/(いれかえ|入れ替え|ふうせん)/.test(nm(x))); if(sw.length) return sw[0]; const sk=by("sup").filter(x=>/サカキ/.test(nm(x))); if(sk.length) return sk[0]; } }
     if(W.retreat&&!atks.length&&a){ if(swAb.length&&P.bench.some(s=>need(s)===0&&best(s)>0)) return swAb[0]; const rt=A.find(x=>x.t==="retreat"); if(rt&&P.bench.some(s=>need(s)===0&&best(s)>0)) return rt;
       const sw=by("item").filter(x=>/(いれかえ|入れ替え)/.test(nm(x))); if(sw.length&&P.bench.some(s=>need(s)===0&&best(s)>0)) return sw[0];}
