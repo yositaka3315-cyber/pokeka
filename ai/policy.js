@@ -113,7 +113,8 @@ function make(Engine,W0,ROLES,G0){
         try{ const before=deficit(c,I.units(G,s0)); s0.energy.push(x.card); const after=deficit(c,I.units(G,s0)); s0.energy.pop(); return after<before; }catch(e){ return need(s0)>0; } };
       const after=x=>{ const s0=x.slot, c=mainCost(s0); if(!c||!I||!I.units||!x.card) return need(s0);
         try{ s0.energy.push(x.card); const d=deficit(c,I.units(G,s0)); s0.energy.pop(); return d; }catch(e){ return need(s0); } };
-      const en2=en;
+      // 山札が少ないときは、引く効果のあるエネルギー（リッチエネルギー等）を避ける（改善案#9）
+      let en2=en; if(P.deck.length<=W.lowDeck){ const nd=en.filter(x=>!/リッチエネルギー/.test(nm(x))); if(nd.length) en2=nd; }
       const useful=en2.filter(helps);
       const short=(useful.length?useful:en2).filter(x=>need(x.slot)>0);
       const candidates=short.length?short:(useful.length?useful:en2);
