@@ -28,6 +28,21 @@ function make(Engine,W0,ROLES,G0){
     if((m=t.match(/ダメカンの数×(\d+)/))) return Math.round(s.dmg/10)*+m[1];
     if((m=t.match(/自分のベンチの「(.+?)」が持つワザ/))){ let b=0; for(const q of P.bench){ if(!Engine.sn(q).includes(m[1].replace('のポケモン',''))&&!(sd(q).name||'').includes(m[1].replace('のポケモン',''))) continue; for(const a2 of (sd(q).attacks||[])) if(a2.name!==at.name&&!/ベンチの/.test(a2.text||'')) b=Math.max(b,estDmg(G,q,a2)); } return b; }
     return base; }
+  // ベンチも狙えるワザ：「相手の（ベンチ）ポケモン1匹に（も）、Nダメージ」「ダメカンをN個のせる」→ {n:ベンチに入るダメージ, counters:ダメカンか}
+  function snipeOf(at){ const t=(at&&at.text)||""; let m=t.match(/相手の(?:ベンチ)?ポケモン1匹に(?:も)?、(\d+)ダメージ/); if(m) return {n:+m[1],counters:false};
+    m=t.match(/相手の(?:ベンチ)?ポケモン1匹に、ダメカンを(\d+)個のせる/); if(m) return {n:10*m[1],counters:true};
+    m=t.match(/相手のポケモンを(\d+)回選び.*?選んだ回数×(\d+)ダメージ/); if(m) return {n:m[1]*m[2],counters:true,per:+m[2],times:+m[1],any:true}; return null; }
+  // ワザ at で、相手のベンチ s に実際に入るダメージ（ベンチは弱点・抵抗力なし。軽減などはエンジンで計算）
+  function snipeDmg(G,att,at,s){ const sp=snipeOf(at); if(!sp) return 0; if(sp.counters) return sp.n;
+    const pi=G.p.findIndex(p=>Engine.field(p).includes(att)), oi=1-pi; const I=Engine.INT&&Engine.INT(); if(pi<0||!I||!I.calcDamage) return sp.n;
+    try{ return I.calcDamage(G,{G,P:G.p[pi],O:G.p[oi],pi,oi,att,atk:at,a:at},s,sp.n); }catch(e){ return sp.n; } }
+  // ワザ at で取れるサイドの見込み（前を倒す＋ベンチ狙撃で倒す）
+  function prizeGain(G,att,at){ const O=G.p[1-G.p.findIndex(p=>Engine.field(p).includes(att))]; if(!O||!O.active) return 0; let g=0;
+    if(realDmg(G,att,at,O.active)>=hp(G,O.active)) g+=prizes(O.active);
+    const sp=snipeOf(at);
+    if(sp&&sp.any){ // 回数を振り分けるワザ：倒せる相手を、取れるサイドの多い順に予算内で
+      let left=sp.times, g2=0; for(const s of [O.active,...O.bench].sort((x,y)=>prizes(y)-prizes(x))){ const k=Math.ceil(hp(G,s)/sp.per); if(k<=left){ left-=k; g2+=prizes(s); } } return Math.max(g,g2); }
+    if(sp) g+=Math.max(0,...O.bench.map(s=>snipeDmg(G,att,at,s)>=hp(G,s)?prizes(s):0)); return g; }
   // 相手 t がバトル場にいるとして、ワザ at で実際に入るダメージ（エンジンの計算をそのまま使う）。失敗したら見込みダメージ
   function realDmg(G,att,at,t){ const base=estDmg(G,att,at); if(!base) return 0;
     const pi=G.p.findIndex(p=>Engine.field(p).includes(att)), oi=1-pi, P=G.p[pi], O=G.p[oi]; if(pi<0||!O.active) return base;
@@ -65,7 +80,11 @@ function make(Engine,W0,ROLES,G0){
         }
         if(/(エネ|つける)/.test(t)&&own) return (s===P.active?30:0)+val(s)+need(s)*8;
         if(/回復/.test(t)&&own) return s.dmg;
-        if(!own) return 1000-hp(G,s)+val(s);
+        if(!own){ const ca=G.curAtk; const sp=ca&&ca.at&&snipeOf(ca.at);
+          if(sp&&sp.any){ ca.__p=ca.__p||new Map(); const got=(ca.__p.get(s)||0)*sp.per, needN=Math.ceil(Math.max(0,hp(G,s)-got)/sp.per);
+            return needN>0?8000+prizes(s)*100-needN*10:500-hp(G,s); }
+          if(sp&&ca.att){ const d=snipeDmg(G,ca.att,ca.at,s); if(d>=hp(G,s)) return 5000+prizes(s)*100+val(s); }
+          return 1000-hp(G,s)+val(s); }
         return val(s);}
       const d=D(x.card);
       if(/バトル場/.test(t)&&d.kind==="pokemon") return (d.ex||d.mega?0:W.setupEx)+(d.hp||0)/10-(d.retreat||0)*3;
@@ -77,7 +96,10 @@ function make(Engine,W0,ROLES,G0){
     const order=idx.sort((a,b)=>sc(b)-sc(a));
     let k=want; if(/(トラッシュ|捨て)/.test(t)&&!/(加え|手札に)/.test(t)) k=Math.max(req.min||0,Math.min(k,req.min||0));
     if(/バトル場/.test(t)&&!/ベンチ/.test(t)) k=Math.max(1,req.min||1);
-    return order.slice(0,Math.max(req.min||0,k));
+    const out=order.slice(0,Math.max(req.min||0,k));
+    // 回数を振り分けるワザ（オイルマシンガン等）：選んだ回数を覚えて、倒しきったら次の相手へ
+    const ca=G.curAtk, sp=ca&&ca.at&&snipeOf(ca.at); if(sp&&sp.any){ ca.__p=ca.__p||new Map(); for(const i of out){ const sl=it[i]&&it[i].slot; if(sl&&!mine(sl)) ca.__p.set(sl,(ca.__p.get(sl)||0)+1); } }
+    return out;
   }
   function pick(G,A){ CG=G; bossTarget=null;
     const P=G.p[G.cur],O=G.p[1-G.cur],a=P.active,by=t=>A.filter(x=>x.t===t),nm=x=>x.card?Engine.NM(x.card):"";
@@ -123,7 +145,7 @@ function make(Engine,W0,ROLES,G0){
       const frontDead=a&&O.active&&!(sd(a).attacks||[]).some(q=>realDmg(G,a,q,O.active)>0);
       const canRetreat=P.bench.length&&(A.some(x=>x.t==="retreat")||by("item").some(x=>/(いれかえ|入れ替え)/.test(nm(x)))||swAb.length);
       const benchKO=x=>{ const s0=x.slot; if(!frontDead||!canRetreat||s0===a||after(x)>0) return 0; const hpO=hp(G,O.active);
-        return (sd(s0).attacks||[]).some(q=>realDmg(G,s0,q,O.active)>=hpO)?1:0; };
+        return (sd(s0).attacks||[]).some(q=>realDmg(G,s0,q,O.active)>=hpO||O.bench.some(b=>snipeDmg(G,s0,q,b)>=hp(G,b)))?1:0; };
       const score=x=>{ const s=x.slot; return benchKO(x)*1000+(s===a&&need(s)>0&&!frontDead?W.enActive:0)-after(x)*W.enNeed*3+val(s)*W.enVal+(s===a?5:0); };
       return candidates.sort((x,y)=>score(y)-score(x))[0];
     }
@@ -162,7 +184,7 @@ function make(Engine,W0,ROLES,G0){
     if(atks.length){const d=sd(a); const at=x=>x.i!=null?(d.attacks||[])[x.i]:null;
       // 実際に入るダメージで比べる。倒せるワザが複数あれば、必要エネルギーが少ない（反動が小さいことが多い）方
       const r=x=>at(x)?realDmg(G,a,at(x),O.active):0, ko=x=>O.active&&r(x)>=hp(G,O.active), cost=x=>((at(x)||{}).cost||[]).length;
-      return atks.sort((x,y)=>(ko(y)-ko(x))||(ko(x)&&ko(y)?cost(x)-cost(y):r(y)-r(x)))[0];}
+      const pg=x=>at(x)?prizeGain(G,a,at(x)):0; return atks.sort((x,y)=>(pg(y)-pg(x))||(ko(y)-ko(x))||(ko(x)&&ko(y)?cost(x)-cost(y):r(y)-r(x)))[0];}
     return A.find(x=>x.t==="end");
   }
   return {choose,pick,W};
