@@ -56,6 +56,12 @@ function make(Engine,W0,ROLES,G0){
         }
         if(/(エネ|つける)/.test(t)&&own) return (s===P.active?30:0)+val(s)+need(s)*8;
         if(/回復/.test(t)&&own) return s.dmg;
+        // 攻撃ワザの必要枚数ちょうどなら、1枚外すと再準備が必要になる。
+        if(!own&&/クラッシュハンマー/.test(t)&&s.energy.length){
+          const exact=(sd(s).attacks||[]).some(at=>
+            (at.cost||[]).length===s.energy.length&&estDmg(G,s,at)>0);
+          return 2000+(exact?500:0)+(s===G.p[1-who].active?100:0)+val(s);
+        }
         if(!own) return 1000-hp(G,s)+val(s);
         return val(s);}
       const d=D(x.card);
@@ -79,6 +85,11 @@ function make(Engine,W0,ROLES,G0){
     const swAb=by("ability").filter(selfSw);
     const ab=(low||!W.useAbil)?[]:by("ability").filter(x=>!selfSw(x)).concat(by("handAb")); if(ab.length) return ab[0];
     const drawSup=by("sup").filter(x=>/(決心|研究|ジャッジ|リーリエ|ナンジャモ|シアノ|ペパー|ヒカリ|アカマツ|ラムダ|タケシ|ゼイユ|ムク|サーファー|トウコ|マツバ|偵察|探検|タロ|カナリィ|ヒガナ|ビワ|スグリ|アテナ|ランス)/.test(nm(x)));
+    // 手札を引き直す前に、相手の場にエネルギーがあればハンマーを使う。
+    if(W.useItems&&Engine.field(O).some(s=>s.energy.length)){
+      const hammer=by("item").find(x=>nm(x)==="クラッシュハンマー");
+      if(hammer) return hammer;
+    }
     const items=by("item").filter(x=>!/(いれかえ|入れ替え|キャッチャー|レッドカード|スタンプ|ハンマー|タンカ|リサイクル|インカム|アイス|笛|ベル|重力玉|サーキュレーター)/.test(nm(x)));
     const AM=ammoOf(P); const isAmmo=x=>[...AM].some(a=>nm(x).includes(a));
     for(let q=drawSup.length-1;q>=0;q--) if(isAmmo(drawSup[q])&&P.hand.length>2&&!/(ランス|アテナ)/.test(nm(drawSup[q]))) drawSup.splice(q,1);
