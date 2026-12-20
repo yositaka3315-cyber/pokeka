@@ -80,7 +80,15 @@ function make(Engine,W0,ROLES,G0){
     if(!W.evoFirst&&ev.length) return ev[0];
     const bench=by("bench"); if(bench.length&&P.bench.length<W.bench){ const evIn=c=>P.hand.concat(P.deck).some(h=>(D(h).evolvesFrom||[]).includes(NMd(c))); const bs=x=>imp(P,x.card)*3+(evIn(x.card)?8:0)+(D(x.card).ex?-2:0); return bench.sort((x,y)=>bs(y)-bs(x))[0]; }
     const st=by("stadium"); if(W.stadium&&st.length&&!G.stadium) return st[0];
-    const en=by("energy"); if(en.length){const s2=x=>{const s=x.slot;return (s===a&&need(s)>0?W.enActive:0)+need(s)*W.enNeed+val(s)*W.enVal+(s===a?5:0)};return en.sort((x,y)=>s2(y)-s2(x))[0];}
+    const en=by("energy");
+    if(en.length){
+      // 主力ワザの必要枚数に届いていない候補があれば、そちらに付ける。
+      const short=en.filter(x=>need(x.slot)>0);
+      const candidates=short.length?short:en;
+      const score=({slot:s})=>(s===a&&need(s)>0?W.enActive:0)
+        +need(s)*W.enNeed+val(s)*W.enVal+(s===a?5:0);
+      return candidates.sort((x,y)=>score(y)-score(x))[0];
+    }
     const tl=by("tool").filter(x=>W.toolActive?x.slot===a:true); if(tl.length) return tl[0];
     const boss=by("sup").filter(x=>/(ボスの指令|サカキ)/.test(nm(x))), atks=by("attack"), mb=a?bestAtk(G,a):0;
     if(W.boss&&boss.length&&atks.length&&O.bench.some(s=>hp(G,s)<=mb&&hp(G,O.active)>mb)) return boss[0];
