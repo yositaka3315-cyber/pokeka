@@ -119,7 +119,12 @@ function make(Engine,W0,ROLES,G0){
       const short=(useful.length?useful:en2).filter(x=>need(x.slot)>0);
       const candidates=short.length?short:(useful.length?useful:en2);
       // 分散させない：付けたあとワザまでの不足が一番少ない（先に主力ワザが使える）ポケモンに集める（改善案#7）
-      const score=x=>{ const s=x.slot; return (s===a&&need(s)>0?W.enActive:0)-after(x)*W.enNeed*3+val(s)*W.enVal+(s===a?5:0); };
+      // 前のポケモンが相手の前に実ダメージを与えられないなら、付けてすぐワザが打てて相手の前を倒せるベンチを優先（改善案#6：付けて→逃げて→攻撃）
+      const frontDead=a&&O.active&&!(sd(a).attacks||[]).some(q=>realDmg(G,a,q,O.active)>0);
+      const canRetreat=P.bench.length&&(A.some(x=>x.t==="retreat")||by("item").some(x=>/(いれかえ|入れ替え)/.test(nm(x)))||swAb.length);
+      const benchKO=x=>{ const s0=x.slot; if(!frontDead||!canRetreat||s0===a||after(x)>0) return 0; const hpO=hp(G,O.active);
+        return (sd(s0).attacks||[]).some(q=>realDmg(G,s0,q,O.active)>=hpO)?1:0; };
+      const score=x=>{ const s=x.slot; return benchKO(x)*1000+(s===a&&need(s)>0&&!frontDead?W.enActive:0)-after(x)*W.enNeed*3+val(s)*W.enVal+(s===a?5:0); };
       return candidates.sort((x,y)=>score(y)-score(x))[0];
     }
     const tl=by("tool").filter(x=>W.toolActive?x.slot===a:true); if(tl.length) return tl[0];
