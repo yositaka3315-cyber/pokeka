@@ -85,14 +85,8 @@ function make(Engine,W0,ROLES,G0){
         (x.t==="bench"&&P.bench.length<W.bench)||
         (x.t==="tool"&&(!W.toolActive||x.slot===a))||
         (x.t==="stadium"&&W.stadium&&!G.stadium));
-      const keep=P.hand.some(c=>{
-        const d=D(c);
-        if(d.kind!=="pokemon") return false;
-        return ["atk","sub"].includes(RL[d.name])||
-          (d.evolvesFrom?.length&&Engine.field(P).some(s=>d.evolvesFrom.includes(Engine.sn(s))));
-      });
       // 攻撃前・番終了前のサポート再選択にも同じ条件を適用。
-      if(playable||keep) A=A.filter(x=>!reset(x));
+      if(playable) A=A.filter(x=>!reset(x));
     }
     const drawSup=by("sup").filter(x=>/(決心|研究|ジャッジ|リーリエ|ナンジャモ|シアノ|ペパー|ヒカリ|アカマツ|ラムダ|タケシ|ゼイユ|ムク|サーファー|トウコ|マツバ|偵察|探検|タロ|カナリィ|ヒガナ|ビワ|スグリ|アテナ|ランス)/.test(nm(x)));
     const items=by("item").filter(x=>!/(いれかえ|入れ替え|キャッチャー|レッドカード|スタンプ|ハンマー|タンカ|リサイクル|インカム|アイス|笛|ベル|重力玉|サーキュレーター)/.test(nm(x)));
