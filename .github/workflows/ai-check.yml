@@ -21,11 +21,12 @@ jobs:
       - name: データを取り出す
         env: { PASS: "${{ secrets.POKEKA_PASS }}" }
         run: node ai/extract.js
-      - name: いまのAI（main）を用意
+      - name: 比べる相手のAI（プルリクエストの取り込み先ブランチ）を用意
+        env: { BASE_REF: "${{ github.base_ref }}" }
         run: |
           mkdir -p /tmp/base
-          git show origin/main:ai/policy.js > /tmp/base/policy.js
-          git show origin/main:ai/search.js > /tmp/base/search.js
+          git show "origin/${BASE_REF:-main}:ai/policy.js" > /tmp/base/policy.js
+          git show "origin/${BASE_REF:-main}:ai/search.js" > /tmp/base/search.js && echo "比べる相手: ${BASE_REF:-main}"
       - name: 対戦
         env:
           BASE: /tmp/base/policy.js
