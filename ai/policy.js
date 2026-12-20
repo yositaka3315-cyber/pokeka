@@ -1,5 +1,5 @@
 // パラメータつきAI（サイトのAIと同じ骨組み。Wで動きを変える）
-const BASE={bench:4,drawHand:5,drawHand2:2,lowDeck:8,useItems:1,useAbil:1,enActive:100,enNeed:10,enVal:1,boss:1,setupEx:100,retreat:1,toolActive:1,stadium:1,evoFirst:1,itemBeforeSup:1,supAlways:0};
+const BASE={bench:1,drawHand:5,drawHand2:2,lowDeck:8,useItems:1,useAbil:1,enActive:100,enNeed:10,enVal:1,boss:1,setupEx:100,retreat:1,toolActive:1,stadium:1,evoFirst:1,itemBeforeSup:1,supAlways:0};
 function make(Engine,W0,ROLES,G0){
   const W={...BASE,...W0}; const RL=ROLES||{}; let CG=null;
   const D=c=>c&&Engine.DEFS[c.n]||{};
