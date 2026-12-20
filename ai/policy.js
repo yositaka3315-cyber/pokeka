@@ -105,8 +105,15 @@ function make(Engine,W0,ROLES,G0){
     const en=by("energy");
     if(en.length){
       // 主力ワザの必要枚数に届いていない候補があれば、そちらに付ける。
-      const short=en.filter(x=>need(x.slot)>0);
-      const candidates=short.length?short:en;
+      // 属性を見る：付けたあと、そのポケモンの「一番強いワザ」の不足（属性込み）が減る付け方を優先
+      const I=Engine.INT&&Engine.INT();
+      const deficit=(cost,us)=>{ const pool=[...us]; let miss=0; for(const t of cost) if(t!=="none"){ let i=pool.indexOf(t); if(i<0) i=pool.indexOf("any"); if(i<0) miss++; else pool.splice(i,1); } return miss+Math.max(0,cost.filter(t=>t==="none").length-pool.length); };
+      const mainCost=s0=>{ const at=sd(s0).attacks||[]; if(!at.length) return null; let b=at[0],bd=-1; for(const q of at){ const v=estDmg(G,s0,q); if(v>bd){bd=v;b=q;} } try{ return I&&I.attackCost?I.attackCost(G,s0,b):(b.cost||[]); }catch(e){ return b.cost||[]; } };
+      const helps=x=>{ const s0=x.slot, c=mainCost(s0); if(!c||!I||!I.units||!x.card) return need(s0)>0;
+        try{ const before=deficit(c,I.units(G,s0)); s0.energy.push(x.card); const after=deficit(c,I.units(G,s0)); s0.energy.pop(); return after<before; }catch(e){ return need(s0)>0; } };
+      const useful=en.filter(helps);
+      const short=(useful.length?useful:en).filter(x=>need(x.slot)>0);
+      const candidates=short.length?short:(useful.length?useful:en);
       const score=({slot:s})=>(s===a&&need(s)>0?W.enActive:0)
         +need(s)*W.enNeed+val(s)*W.enVal+(s===a?5:0);
       return candidates.sort((x,y)=>score(y)-score(x))[0];
