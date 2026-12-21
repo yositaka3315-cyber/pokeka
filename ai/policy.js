@@ -114,8 +114,12 @@ function make(Engine,W0,ROLES,G0){
     const ev=by("evolve").concat(by("candy"));
     // 進化の順番：メガ → ふしぎなアメで2進化（特性やワザがすぐ使える。1進化は別のたね用に残る）→ ふつうの進化（改善案#10）
     const evS=x=>{ const d=D(x.evo||x.card); return (d.mega?100:0)+(x.t==="candy"||d.stage==="stage2"?50:0)+(d.ability?5:0); };
-    if(W.evoFirst&&ev.length) return ev.sort((x,y)=>evS(y)-evS(x))[0];
     const low=P.deck.length<=W.lowDeck&&P.hand.length>2;
+    // 進化させる前に、そのポケモンの特性（ドロンチの「ていさつしれい」等）がこの番まだ使えるなら先に使う。進化すると特性が消える（改善案#15）
+    if(W.evoFirst&&ev.length&&!low&&W.useAbil){ const evSlots=new Set(ev.map(x=>x.slot).filter(Boolean));
+      const pre=by("ability").find(x=>x.slot&&evSlots.has(x.slot)&&!/(入れ替える|きぜつ|トラッシュする)/.test(((sd(x.slot).abilities||[]).find(q=>q.name===x.name)||{}).text||""));
+      if(pre) return pre; }
+    if(W.evoFirst&&ev.length) return ev.sort((x,y)=>evS(y)-evS(x))[0];
     const abTxt=x=>{const s0=x.slot; const ab0=s0?(sd(s0).abilities||[]).find(q=>q.name===x.name):null; return ab0?ab0.text||"":""};
     const selfSw=x=>/(自分の(ベンチ|バトル)|このポケモンをバトルポケモンと)[^。]*入れ替える/.test(abTxt(x));
     const swAb=by("ability").filter(selfSw);
