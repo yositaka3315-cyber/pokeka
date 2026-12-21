@@ -111,7 +111,10 @@ function make(Engine,W0,ROLES,G0){
   }
   function pick(G,A){ CG=G; bossTarget=null;
     const P=G.p[G.cur],O=G.p[1-G.cur],a=P.active,by=t=>A.filter(x=>x.t===t),nm=x=>x.card?Engine.NM(x.card):"";
-    const ev=by("evolve").concat(by("candy")); if(W.evoFirst&&ev.length) return ev.sort((x,y)=>(D(y.evo||y.card).mega?1:0)-(D(x.evo||x.card).mega?1:0))[0];
+    const ev=by("evolve").concat(by("candy"));
+    // 進化の順番：メガ → ふしぎなアメで2進化（特性やワザがすぐ使える。1進化は別のたね用に残る）→ ふつうの進化（改善案#10）
+    const evS=x=>{ const d=D(x.evo||x.card); return (d.mega?100:0)+(x.t==="candy"||d.stage==="stage2"?50:0)+(d.ability?5:0); };
+    if(W.evoFirst&&ev.length) return ev.sort((x,y)=>evS(y)-evS(x))[0];
     const low=P.deck.length<=W.lowDeck&&P.hand.length>2;
     const abTxt=x=>{const s0=x.slot; const ab0=s0?(sd(s0).abilities||[]).find(q=>q.name===x.name):null; return ab0?ab0.text||"":""};
     const selfSw=x=>/(自分の(ベンチ|バトル)|このポケモンをバトルポケモンと)[^。]*入れ替える/.test(abTxt(x));
