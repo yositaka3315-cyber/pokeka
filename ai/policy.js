@@ -117,7 +117,9 @@ function make(Engine,W0,ROLES,G0){
     const selfSw=x=>/(自分の(ベンチ|バトル)|このポケモンをバトルポケモンと)[^。]*入れ替える/.test(abTxt(x));
     const swAb=by("ability").filter(selfSw);
     const ab=(low||!W.useAbil)?[]:by("ability").filter(x=>!selfSw(x)).concat(by("handAb")); if(ab.length) return ab[0];
-    const drawSup=by("sup").filter(x=>/(決心|研究|ジャッジ|リーリエ|ナンジャモ|シアノ|ペパー|ヒカリ|アカマツ|ラムダ|タケシ|ゼイユ|ムク|サーファー|トウコ|マツバ|偵察|探検|タロ|カナリィ|ヒガナ|ビワ|スグリ|アテナ|ランス)/.test(nm(x)));
+    // 相手の山札が薄いときは、相手の手札を山札に戻すカード（ジャッジマン等）で山札切れの勝ち筋を消さない（改善案#14）
+    const oppThin=O.deck.length<=6&&P.deck.length>O.deck.length;
+    const drawSup=by("sup").filter(x=>/(決心|研究|ジャッジ|リーリエ|ナンジャモ|シアノ|ペパー|ヒカリ|アカマツ|ラムダ|タケシ|ゼイユ|ムク|サーファー|トウコ|マツバ|偵察|探検|タロ|カナリィ|ヒガナ|ビワ|スグリ|アテナ|ランス)/.test(nm(x))).filter(x=>!(oppThin&&/ジャッジ/.test(nm(x))));
     // グッズは「タダで使えるもの → 手札を捨てるもの」の順。捨てるグッズは、捨てても困らない手札が足りるときだけ（次にやること#2）
     const COST={"ハイパーボール":2,"シークレットボックス":3};
     const benchFull=P.bench.length>=(Engine.benchMax?Engine.benchMax(G,G.cur):5);
