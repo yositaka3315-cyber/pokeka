@@ -35,6 +35,14 @@ jobs:
           N: "${{ (inputs.search || contains(github.event.pull_request.labels.*.name, '先読み')) && '2' || '6' }}"
           LOGS: "80"
         run: node ai/duel.js && cat duel.md >> "$GITHUB_STEP_SUMMARY"
+      - name: デッキ別チェック（PRの本文に「対象デッキ：〇〇」と書いたとき）
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.body, '対象デッキ：')
+        env:
+          BASE: /tmp/base/policy.js
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          DECK=$(printf '%s\n' "$BODY" | sed -n 's/.*対象デッキ：\([^ \r]*\).*/\1/p' | head -1)
+          DECK="$DECK" N=20 node ai/deckcheck.js && cat deckcheck.md >> duel.md && cat deckcheck.md >> "$GITHUB_STEP_SUMMARY"
       - name: 負けた試合のログを保存
         uses: actions/upload-artifact@v4
         if: always()
