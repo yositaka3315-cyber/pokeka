@@ -136,6 +136,10 @@ function make(Engine,W0,ROLES,G0){
     const supPick=()=>drawSup.sort((x,y)=>(/(決心|研究)/.test(nm(y))?1:0)-(/(決心|研究)/.test(nm(x))?1:0))[0];
     if(AM0(P).size&&!P.hand.some(c=>[...AM0(P)].some(a=>NMd(c).includes(a)))&&!low){ const fx=A.filter(x=>(x.t==="sup"||x.t==="item")&&/サポート/.test(D(x.card).text||"")&&/手札に加える/.test(D(x.card).text||"")); if(fx.length) return fx[0]; }
     const devSup=by("sup").filter(x=>{const tx=D(x.card).text||"";return /たねポケモン/.test(tx)&&/(手札に加える|ベンチに出す)/.test(tx)}); if(devSup.length&&P.bench.length<2&&!low) return devSup[0];
+    // 手札を山札に戻す妨害グッズ：相手の手札が多く、相手の山札に余裕があるときだけ（今までは使っていなかった）
+    if(!oppThin&&O.deck.length>=8&&O.hand.length>=4){
+      const st=by("item").find(x=>/アンフェアスタンプ/.test(nm(x))); if(st&&P.hand.length<=4) return st;
+      const rc=by("item").find(x=>/スペシャルレッドカード/.test(nm(x))); if(rc&&(P.prizes||[]).length>=(O.prizes||[]).length) return rc; }
     if(W.itemBeforeSup&&items.length&&W.useItems&&!low) return items[0];
     // ドロー系サポートより先にたねポケモンを展開する。
     const bench=by("bench"); if(bench.length&&P.bench.length<W.bench){ const evIn=c=>P.hand.concat(P.deck).some(h=>(D(h).evolvesFrom||[]).includes(NMd(c))); const bs=x=>imp(P,x.card)*3+(evIn(x.card)?8:0)+(D(x.card).ex?-2:0); return bench.sort((x,y)=>bs(y)-bs(x))[0]; }
